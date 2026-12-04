@@ -1,0 +1,9 @@
+MarkdownPreviewEnhanced 0.3.11
+==============================
+
+- Bold dollar amounts in separate table cells stay in their own cells.
+  A closing $ followed by a digit is not an inline-math delimiter, so
+  **$12,340** and **$291,78** are no longer one expression and the
+  Quantity column is preserved (#28).
+- A closed formula such as $1+1=2$ or $x^2$ is still math. Display
+  math and \(...\) / \[...\] delimiters are unchanged.
