@@ -182,9 +182,11 @@ _INLINE_CODE_RE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 _MATH_DISPLAY_DOLLAR_RE = re.compile(r"\$\$(.+?)\$\$", re.DOTALL)
 _MATH_DISPLAY_BRACKET_RE = re.compile(r"\\\[(.+?)\\\]", re.DOTALL)
 _MATH_INLINE_PAREN_RE = re.compile(r"\\\((.+?)\\\)", re.DOTALL)
-# Single $ … $ : not $$ , not escaped, no leading/trailing space inside.
+# 单个 $…$：不是 $$、未转义、内侧不能以空白开头或结尾。
+# 结束 $ 后面不能紧跟数字。否则 **$12,340** 与 **$291,78** 会在表格解析前
+# 被配成一对公式，吃掉中间的单元格。与 markdown-it-katex / Pandoc 一致。
 _MATH_INLINE_DOLLAR_RE = re.compile(
-    r"(?<![\\$])\$(?!\$)(?!\s)((?:[^$\n\\]|\\.)+?)(?<!\s)\$(?!\$)"
+    r"(?<![\\$])\$(?!\$)(?!\s)((?:[^$\n\\]|\\.)+?)(?<!\s)\$(?!\$)(?!\d)"
 )
 
 _MATH_MARKER_TMPL = "@@MDPPMATH%d@@"
