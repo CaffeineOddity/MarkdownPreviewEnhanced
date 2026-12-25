@@ -109,6 +109,7 @@ class MarkdownPreviewEnhancedListener(sublime_plugin.EventListener):
 
 
 def plugin_loaded():
+    log.init_settings()
     log.clear()
     set_output_dir(config.output_dir())
     log.info("plugin loaded")
@@ -119,3 +120,4 @@ def plugin_unloaded():
     stop_scroll_poller()
     stop_server()
     tab_manager.reset()
+    log.clear_settings_listener()

@@ -9,9 +9,16 @@ import os
 
 # release.sh 发版时改为 False;master 开发保持 True。
 DEBUG = True
-DEBUG_PATH="~/Downloads/MarkdownPreviewEnhanced/debug.log"
+DEBUG_PATH = "~/Downloads/MarkdownPreviewEnhanced/debug.log"
 _PREFIX = "[MarkdownPreviewEnhanced]"
+_SETTINGS_FILE = "MarkdownPreviewEnhanced.sublime-settings"
+_ON_CHANGE_KEY = "mpe_log_settings"
 _PATH = None
+
+# 缓存由主线程在 plugin_loaded / add_on_change 回调中更新，避免任何后台线程
+# 打日志时跨线程调用 Sublime API（若主线程正等待内部锁会触发 AB-BA 死锁）。
+# 结构：(debug_override: bool | None, default_log_path: str | None)
+_SETTINGS_CACHE = (None, None)
 
 
 def set_path(path):
@@ -20,34 +27,69 @@ def set_path(path):
     _PATH = path
 
 
-def _want_debug():
+def sync_settings():
+    """从 Sublime 设置刷新缓存（仅在主线程调用，如 plugin_loaded / add_on_change）。"""
+    global _SETTINGS_CACHE
+    debug_override = None
+    default_log_path = None
     try:
         import sublime
-        s = sublime.load_settings("MarkdownPreviewEnhanced.sublime-settings")
+        s = sublime.load_settings(_SETTINGS_FILE)
         if s.has("debug"):
-            return bool(s.get("debug"))
+            debug_override = bool(s.get("debug"))
     except Exception:
         pass
+    try:
+        from . import config
+        default_log_path = config.debug_log_path()
+    except Exception:
+        pass
+    _SETTINGS_CACHE = (debug_override, default_log_path)
+
+
+def init_settings():
+    """在 plugin_loaded 中初始化日志设置缓存并订阅设置变更。"""
+    sync_settings()
+    try:
+        import sublime
+        s = sublime.load_settings(_SETTINGS_FILE)
+        s.clear_on_change(_ON_CHANGE_KEY)
+        s.add_on_change(_ON_CHANGE_KEY, sync_settings)
+    except Exception:
+        pass
+
+
+def clear_settings_listener():
+    """在 plugin_unloaded 中注销设置变更监听，避免插件重载后残留回调。"""
+    try:
+        import sublime
+        s = sublime.load_settings(_SETTINGS_FILE)
+        s.clear_on_change(_ON_CHANGE_KEY)
+    except Exception:
+        pass
+
+
+def _want_debug():
+    debug_override, _default_log_path = _SETTINGS_CACHE
+    if debug_override is not None:
+        return debug_override
     return DEBUG
 
 
 def _file_path():
     """DEBUG=True 时统一写到 ~/Downloads/MarkdownPreviewEnhanced/debug.log,
-    方便开发期查看。发版时 DEBUG=False,走 config.output_dir() 路径。
+    方便开发期查看。发版时 DEBUG=False,走已缓存的 config.debug_log_path() 路径。
     用户设置 "debug": true 时也走 Downloads 路径。
     """
     if _PATH:
         return _PATH
-    try:
-        if _want_debug():
-            return os.path.expanduser(DEBUG_PATH)
-    except Exception:
-        pass
-    try:
-        from . import config
-        return config.debug_log_path()
-    except Exception:
+    debug_override, default_log_path = _SETTINGS_CACHE
+    want_debug = DEBUG if debug_override is None else debug_override
+    if want_debug:
         return os.path.expanduser(DEBUG_PATH)
+    if default_log_path:
+        return default_log_path
+    return os.path.expanduser(DEBUG_PATH)
 
 
 def clear():

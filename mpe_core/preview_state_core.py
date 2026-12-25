@@ -70,9 +70,9 @@ class DocChannel:
         wrapped = _json_with_file(payload_json, self.file_key)
         _LOG("ST->WEB sse push event=%s file=%s" % (event_type, self.file_key))
         with _STATE.lock:
+            n_channel = len(self.sse_queues)
+            n_global = len(_STATE.global_sse_queues)
             targets = list(self.sse_queues) + list(_STATE.global_sse_queues)
-            _LOG("  targets=%d (channel=%d global=%d)" % (
-                len(targets), len(self.sse_queues), len(_STATE.global_sse_queues)))
             dead = []
             for q in targets:
                 try:
@@ -84,6 +84,8 @@ class DocChannel:
                     self.sse_queues.remove(q)
                 elif q in _STATE.global_sse_queues:
                     _STATE.global_sse_queues.remove(q)
+        _LOG("  targets=%d (channel=%d global=%d)" % (
+            len(targets), n_channel, n_global))
         if dead:
             _LOG("sse fanout %s: dropped %d full queue(s)" % (
                 event_type, len(dead)))
@@ -221,8 +223,9 @@ def set_editor_line(line, file_path=None):
     with _STATE.lock:
         ch = _STATE.channel(file_path)
         ch.editor_line = int(line or 0)
-        payload = json.dumps({"line": ch.editor_line}, ensure_ascii=False)
-    _LOG("ST->WEB set_editor_line line=%d file=%s" % (ch.editor_line, file_path))
+        editor_line = ch.editor_line
+        payload = json.dumps({"line": editor_line}, ensure_ascii=False)
+    _LOG("ST->WEB set_editor_line line=%d file=%s" % (editor_line, file_path))
     ch._notify_sse("editorLine", payload)
 
 
