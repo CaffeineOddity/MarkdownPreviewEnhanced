@@ -1,0 +1,10 @@
+MarkdownPreviewEnhanced 0.3.12
+==============================
+
+- Fix a Sublime Text freeze when moving the cursor while a live preview is
+  open: SSE fan-out now releases the shared preview state lock before
+  logging, eliminating the lock-order deadlock with main-thread publishes
+  (#29).
+- Cache `debug` and log-path settings via `plugin_loaded` and
+  `settings.add_on_change` so logging from background or HTTP server threads
+  never calls the Sublime API (#29).
